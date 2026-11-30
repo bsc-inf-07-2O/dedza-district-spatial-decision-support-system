@@ -3,3 +3,4 @@ duckdb>=1.2
 rasterio>=1.4
 pytest>=8.0
 shapely>=2.0
+gunicorn>=23.0

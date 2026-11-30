@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import mimetypes
 
-from flask import Flask, send_from_directory
+from flask import Flask, jsonify, send_from_directory
 
 from sdss import config
 from sdss.planning import settlement_planning
@@ -28,6 +28,12 @@ register_routes(app)
 @app.get("/")
 def index():
     return send_from_directory(config.STATIC, "index.html")
+
+
+@app.get("/healthz")
+def health_check():
+    """Lightweight readiness check for hosted deployments."""
+    return jsonify(status="ok")
 
 
 def warm_caches() -> None:
