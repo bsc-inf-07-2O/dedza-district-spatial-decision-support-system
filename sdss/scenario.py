@@ -6,14 +6,18 @@
 
 from __future__ import annotations
 
+import json
 import math
 from functools import lru_cache
 
 import numpy as np
 import rasterio
+import shapely
 from rasterio.features import geometry_mask, rasterize
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject
+from shapely.geometry import Point, shape as shapely_shape
+from shapely.ops import unary_union
 
 from scripts.road_network import haversine_km
 
@@ -137,6 +141,15 @@ def estimate_scenario_population(lon: float, lat: float, radius_km: float, facil
         (lon - lon_margin, lat - margin, lon + lon_margin, lat + margin),
         max(0.1, radius_km / 50),
     )
+    if reach_geometry is not None:
+        # The sampled isochrone can miss the exact candidate coordinate by a
+        # fraction of a grid cell. Include a small origin marker so the drawn
+        # reach area always contains its own site.
+        reach_shape = shapely_shape(reach_geometry)
+        origin_marker = Point(lon, lat).buffer(0.0001)
+        reach_geometry = json.loads(shapely.to_geojson(
+            shapely.set_precision(unary_union([reach_shape, origin_marker]), 1e-5)
+        ))
 
     service_label = "school" if facility_type == "school" else "baseline health facility"
     return {

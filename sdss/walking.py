@@ -19,6 +19,7 @@ from shapely.ops import unary_union
 
 from scripts.road_network import NodeIndex, shortest_costs
 
+from . import config
 from .data import db, load_payloads
 from .routing import load_road_network
 
@@ -139,10 +140,24 @@ def walking_area_geometry(
 def health_walking_area(limit_km: float = 5.0) -> dict | None:
     """Part of Dedza within `limit_km` walking distance of a baseline health
     facility (including facilities across the border), clipped to the district."""
-    _, costs, _ = service_walk_costs("health")
     boundary = unary_union([
         shapely_shape(feature["geometry"]) for feature in load_payloads()["boundary"]["features"]
     ])
+    if not config.ROUTE_DB_PATH.is_file() and limit_km == 5.0:
+        # The committed database already stores the baseline 5 km coverage
+        # classification. Use its served cells when the full path network (an
+        # optional build artifact) is missing from a fresh clone.
+        served_cells = [
+            shapely_shape(feature["geometry"])
+            for feature in load_payloads()["cells"]["features"]
+            if feature["properties"]["coverage"] == "served"
+        ]
+        if not served_cells:
+            return None
+        clipped = unary_union(served_cells).intersection(boundary)
+        return json.loads(shapely.to_geojson(shapely.set_precision(clipped, 1e-5)))
+
+    _, costs, _ = service_walk_costs("health")
     geometry = walking_area_geometry(costs, limit_km, boundary.bounds, 0.25)
     if geometry is None:
         return None

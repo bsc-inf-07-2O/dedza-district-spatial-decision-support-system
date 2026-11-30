@@ -56,6 +56,12 @@ tests/                  pytest suite (python -m pytest)
 qgis_plugin/            QGIS Python plugin for loading the project's GIS layers
 ```
 
+When `data/processed/clip.duckdb` is absent, the two end-to-end route tests are
+skipped because the full Lab 4 road-and-path network is not part of a fresh
+clone. The committed SQLite database still supports the baseline served-cell
+coverage layer; settlement distances on disconnected network components are
+reported with a `straight-line fallback` method label.
+
 ## QGIS Python plugin
 
 The optional Python plugin in `qgis_plugin/` loads the existing SQLite vector

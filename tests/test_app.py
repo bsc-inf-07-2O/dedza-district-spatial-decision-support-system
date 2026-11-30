@@ -450,6 +450,10 @@ def test_route_endpoint_requires_coordinate_pairs(client):
     assert "coordinates" in response.get_json()["error"]
 
 
+@pytest.mark.skipif(
+    not config.ROUTE_DB_PATH.is_file(),
+    reason="Requires the full Lab 4 road and path network (clip.duckdb).",
+)
 def test_route_endpoint_returns_mapped_road_route(client):
     payloads = load_payloads()
     settlement = next(
@@ -889,6 +893,10 @@ def test_health_walking_area_matches_served_cells(client):
     assert abs(area_km2 - served_km2) / district_km2 < 0.1
 
 
+@pytest.mark.skipif(
+    not config.ROUTE_DB_PATH.is_file(),
+    reason="Requires the full Lab 4 road and path network (clip.duckdb).",
+)
 def test_walking_route_uses_paths_at_walking_speed(client):
     payloads = load_payloads()
     settlement = next(row for row in payloads["settlements"] if row["name"] == "Abrahamu")

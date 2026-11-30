@@ -10,6 +10,7 @@ import numpy as np
 from shapely import STRtree
 from shapely.geometry import shape as shapely_shape
 
+from scripts.road_network import haversine_km
 from scripts.site_constraints import point_in_geometry
 
 from . import config
@@ -35,15 +36,24 @@ def settlement_planning() -> list[dict]:
     health_sites, health_costs, health_origin = service_walk_costs("health")
     school_sites, school_costs, school_origin = service_walk_costs("school")
 
-    def nearest_service(node, snap, sites, costs, origin):
-        if node not in costs:
-            return None, None
-        return round(costs[node] + snap, 2), sites[origin[node]]
+    def nearest_service(point, node, snap, sites, costs, origin):
+        if node in costs:
+            site = sites[origin[node]]
+            return round(costs[node] + snap, 2), site, "walking network"
+        # Some settlements and services fall on disconnected fragments in the
+        # available OSM graph. Keep them usable in summaries with an explicit
+        # straight-line estimate instead of returning a missing service index.
+        nearest = min(
+            sites,
+            key=lambda site: haversine_km(point, (float(site["lon"]), float(site["lat"]))),
+        )
+        distance = haversine_km(point, (float(nearest["lon"]), float(nearest["lat"])))
+        return round(distance, 2), nearest, "straight-line fallback"
 
     result = []
     for settlement, point, check, (node, snap) in zip(payloads["settlements"], points, checks, nodes):
-        walk_health, health = nearest_service(node, snap, health_sites, health_costs, health_origin)
-        walk_school, school = nearest_service(node, snap, school_sites, school_costs, school_origin)
+        walk_health, health, health_method = nearest_service(point, node, snap, health_sites, health_costs, health_origin)
+        walk_school, school, school_method = nearest_service(point, node, snap, school_sites, school_costs, school_origin)
         ratio = district_ratio
         for index in tree.query(shapely_shape({"type": "Point", "coordinates": point}), predicate="within"):
             props = cells[int(index)]["properties"]
@@ -53,8 +63,10 @@ def settlement_planning() -> list[dict]:
         population = float(settlement["population"] or 0)
         result.append({
             "walk_km_health": walk_health,
+            "walk_health_method": health_method,
             "nearest_health": health,
             "walk_km_school": walk_school,
+            "walk_school_method": school_method,
             "nearest_school_index": None if school is None else school_sites.index(school),
             "population_2030": round(population * ratio, 1),
             "site_suitable": check["suitable"],
